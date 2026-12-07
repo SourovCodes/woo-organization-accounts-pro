@@ -502,6 +502,21 @@ class RegistrationSurfaceTest extends TestCase {
 	}
 
 	/**
+	 * The link is drawn inside the login form, ahead of anything else at its end.
+	 *
+	 * Above the form it sat outside the form's container, where it was easy to miss on
+	 * My Account and absent from Woodmart's header login panel, which renders only the
+	 * form. Priority 5 keeps it ahead of buttons hooked at the default priority.
+	 */
+	public function testTheRegistrationLinkIsInsideTheLoginForm() {
+		$registration = new Registration();
+		$registration->register();
+
+		$this->assertSame( 5, has_action( 'woocommerce_login_form_end', array( $registration, 'render_registration_link' ) ) );
+		$this->assertFalse( has_action( 'woocommerce_before_customer_login_form', array( $registration, 'render_registration_link' ) ) );
+	}
+
+	/**
 	 * With no page configured there is no link, rather than a link to nothing.
 	 */
 	public function testThereIsNoLinkWithoutAPage() {

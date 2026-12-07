@@ -100,8 +100,16 @@ class Registration {
 		add_filter( 'pre_option_woocommerce_enable_signup_and_login_from_checkout', array( $this, 'disable_woocommerce_registration' ) );
 		add_filter( 'pre_option_users_can_register', array( $this, 'disable_wordpress_registration' ) );
 
-		add_action( 'woocommerce_before_customer_login_form', array( $this, 'render_registration_link' ) );
+		/*
+		 * Inside the login form rather than above it. Above it, the link sat outside the
+		 * form's centred container, in small text at the far edge of the page, and the
+		 * Woodmart header panel — which renders only the form — never showed it at all.
+		 * Priority 5 puts it before anything else hooked onto the end of the form at the
+		 * default priority, such as a staff single sign-on button.
+		 */
+		add_action( 'woocommerce_login_form_end', array( $this, 'render_registration_link' ), 5 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_link_styles' ) );
 		add_filter( 'woodmart_get_page_layout', array( $this, 'page_layout' ) );
 	}
 
@@ -229,6 +237,34 @@ class Registration {
 	}
 
 	/**
+	 * Style the registration link inside the login form.
+	 *
+	 * The link is set apart from the sign-in controls by a rule above it, centred, with
+	 * the link itself in the theme's primary colour, so a new customer sees it at a
+	 * glance instead of reading it as fine print.
+	 *
+	 * Loaded on every page for visitors who are signed out, because Woodmart's header
+	 * login panel carries the form on every page. Registered against no file, so this is
+	 * a `<style>` tag rather than a request. The class is our own and the theme does not
+	 * style it, so nothing here ties with `base.css`.
+	 *
+	 * @return void
+	 */
+	public function enqueue_link_styles() {
+		if ( is_user_logged_in() || '' === self::page_url() ) {
+			return;
+		}
+
+		wp_register_style( 'woap-registration-link', false, array(), WOAP_VERSION );
+		wp_enqueue_style( 'woap-registration-link' );
+		wp_add_inline_style(
+			'woap-registration-link',
+			'.woap-registration-link{margin:20px 0 0;padding-top:20px;border-top:1px solid var(--brdcolor-gray-300,rgba(0,0,0,.105));text-align:center;}'
+			. '.woap-registration-link a{color:var(--wd-primary-color,#83b735);font-weight:600;text-decoration:underline;}'
+		);
+	}
+
+	/**
 	 * Force WooCommerce's registration settings off.
 	 *
 	 * @return string Always 'no'.
@@ -250,10 +286,12 @@ class Registration {
 	}
 
 	/**
-	 * Point visitors at the registration page from the My Account login form.
+	 * Point visitors at the registration page from every login form.
 	 *
 	 * WooCommerce's register column is gone, so without this the login screen offers
-	 * no way for a new organization to sign up.
+	 * no way for a new organization to sign up. It runs on `woocommerce_login_form_end`,
+	 * which both the My Account page and Woodmart's header login panel fire, so the
+	 * link shows wherever somebody is asked to sign in.
 	 *
 	 * @return void
 	 */
